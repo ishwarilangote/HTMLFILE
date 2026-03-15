@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zoomcar | Self Drive Car Rentals</title>
+    <style>
+        :root { --zoom-green: #108542; --zoom-yellow: #ffcc00; --bg-gray: #f5f5f5; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: #fff; color: #333; }
+
+        /* SEARCH HERO (image_151300.png) */
+        .hero { background: var(--zoom-yellow); padding: 40px 20px; display: flex; justify-content: center; }
+        .search-card { background: white; width: 100%; max-width: 500px; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .tabs { display: flex; border-bottom: 1px solid #eee; margin-bottom: 20px; }
+        .tab { flex: 1; text-align: center; padding: 10px; cursor: pointer; font-weight: bold; color: #666; position: relative; }
+        .tab.active { color: var(--zoom-green); border-bottom: 3px solid var(--zoom-green); }
+        .badge { background: #e74c3c; color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; position: absolute; top: -5px; right: 0; }
+        
+        .input-group { margin-bottom: 15px; }
+        label { font-size: 11px; font-weight: 800; color: #999; display: block; margin-bottom: 5px; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; }
+        .search-btn { width: 100%; background: var(--zoom-green); color: white; border: none; padding: 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 16px; }
+
+        /* OFFERS (image_149edf.png) */
+        .section { padding: 40px 10%; text-align: center; }
+        .title-divider { display: flex; align-items: center; justify-content: center; gap: 15px; font-size: 24px; font-weight: bold; margin-bottom: 30px; }
+        .title-divider::before, .title-divider::after { content: ""; height: 2px; width: 40px; background: #333; }
+        
+        .offer-row { display: flex; gap: 20px; overflow-x: auto; padding-bottom: 10px; }
+        .offer-card { border: 1px solid #eee; border-radius: 10px; padding: 20px; min-width: 300px; text-align: left; position: relative; }
+        .offer-tag { position: absolute; top: 0; right: 20px; background: #06210b; color: white; padding: 8px 12px; border-radius: 0 0 5px 5px; font-size: 11px; }
+
+        /* CATEGORIES (image_14fcb9.jpg) */
+        .category-grid { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; }
+        .cat-item { background: #f9f9f9; border-radius: 10px; overflow: hidden; width: 200px; position: relative; }
+        .cat-label { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.8); padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+
+        /* DYNAMIC WORKFLOW (image_150c3a.jpg / image_141458.jpg) */
+        .toggle-container { display: inline-flex; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 30px; overflow: hidden; }
+        .toggle-btn { padding: 10px 30px; border: none; background: white; cursor: pointer; font-weight: bold; }
+        .toggle-btn.active { background: var(--zoom-green); color: white; }
+        .step-container { display: flex; justify-content: space-around; gap: 20px; }
+        .step { flex: 1; font-size: 13px; font-weight: bold; }
+        .step img { width: 100%; border-radius: 15px; margin-bottom: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .hidden { display: none; }
+
+        /* CITY LIST (image_148b9b.png) */
+        .city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; text-align: left; font-size: 13px; color: #666; }
+    </style>
+</head>
+<body>
+
+    <header class="hero">
+        <div class="search-card">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab(this)">Daily Drives</div>
+                <div class="tab" onclick="switchTab(this)">Subscription</div>
+                <div class="tab" onclick="switchTab(this)">Weekday Pass <span class="badge">New</span></div>
+            </div>
+            <div class="input-group">
+                <label>CITY</label>
+                <select id="citySelect">
+                    <option>Amravati, Maharashtra, India</option>
+                    <option>Bangalore, Karnataka, India</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>PICKUP LOCATION</label>
+                <input type="text" value="Rajapeth">
+            </div>
+            <div style="display:flex; gap:10px;">
+                <div class="input-group" style="flex:1;"><label>TRIP STARTS</label><input type="text" value="07-03-2026 16:15"></div>
+                <div class="input-group" style="flex:1;"><label>TRIP ENDS</label><input type="text" value="15-03-2026 16:15"></div>
+            </div>
+            <button class="search-btn">SEARCH CARS IN AMRAVATI</button>
+        </div>
+    </header>
+
+    <section class="section">
+        <h2 class="title-divider">Trending offers</h2>
+        <div class="offer-row">
+            <div class="offer-card">
+                <div class="offer-tag">Free Home Delivery!</div>
+                <h3 style="color:var(--zoom-green)">FREEHD</h3>
+                <p style="font-size:14px; margin: 10px 0;">Get Zoomcar delivered to your doorstep for free</p>
+                <a href="#" style="color:#1a73e8; font-weight:bold; text-decoration:none;">BOOK NOW</a>
+            </div>
+            <div class="offer-card">
+                <div class="offer-tag">10% OFF on First Booking</div>
+                <h3 style="color:var(--zoom-green)">WELCOME</h3>
+                <p style="font-size:14px; margin: 10px 0;">The offer is only applicable for first-time users.</p>
+                <a href="#" style="color:#1a73e8; font-weight:bold; text-decoration:none;">BOOK NOW</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" style="background:#f9f9f9;">
+        <h2 style="text-align:left; margin-bottom:20px;">Top Categories</h2>
+        <div class="category-grid">
+            <div class="cat-item"><img src="https://via.placeholder.com/200x120?text=Delivery" width="100%"><div class="cat-label">Delivery ↗</div></div>
+            <div class="cat-item"><img src="https://via.placeholder.com/200x120?text=Budget" width="100%"><div class="cat-label">Budget ↗</div></div>
+            <div class="cat-item"><img src="https://via.placeholder.com/200x120?text=SUV" width="100%"><div class="cat-label">SUV ↗</div></div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="toggle-container">
+            <button id="guestBtn" class="toggle-btn active" onclick="setFlow('guest')">GUEST</button>
+            <button id="hostBtn" class="toggle-btn" onclick="setFlow('host')">HOST</button>
+        </div>
+        <h2 id="flowTitle" class="title-divider">How to book a car on Zoomcar</h2>
+        
+        <div id="guestSteps" class="step-container">
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=App">Download app/ Visit Website</div>
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=Search">Search for desired Car and book</div>
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=Verify">Verify your profile</div>
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=Ready">Get ready for your trip</div>
+        </div>
+
+        <div id="hostSteps" class="step-container hidden">
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=Register">Register and Create Account</div>
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=Upload">Upload Car details and Images</div>
+            <div class="step"><img src="https://via.placeholder.com/250x180?text=Bookings">Start getting Bookings</div>
+        </div>
+    </section>
+
+    <footer class="section" style="background:#eee; text-align:left;">
+        <h3 style="margin-bottom:20px;">Car Rental Services in India</h3>
+        <div class="city-grid">
+            <span>Self Drive Cars in Bangalore</span>
+            <span>Self Drive Cars in Pune</span>
+            <span>Self Drive Cars in Delhi NCR</span>
+            <span>Self Drive Cars in Mumbai</span>
+            <span>Self Drive Cars in Goa</span>
+            <span>Self Drive Cars in Kolkata</span>
+        </div>
+    </footer>
+
+    <script>
+        function switchTab(el) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function setFlow(type) {
+            const isGuest = type === 'guest';
+            document.getElementById('guestBtn').classList.toggle('active', isGuest);
+            document.getElementById('hostBtn').classList.toggle('active', !isGuest);
+            document.getElementById('guestSteps').classList.toggle('hidden', !isGuest);
+            document.getElementById('hostSteps').classList.toggle('hidden', isGuest);
+            document.getElementById('flowTitle').innerText = isGuest 
+                ? "How to book a car on Zoomcar" 
+                : "How to host a car on Zoomcar";
+        }
+    </script>
+</body>
+</html>

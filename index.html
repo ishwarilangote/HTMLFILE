@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Weather App</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{margin:0;padding:20px;font-family:Arial,sans-serif;background:linear-gradient(135deg,#4facfe,#00f2fe);color:#222;transition:0.3s;}
+.container{max-width:700px;margin:auto;background:rgba(255,255,255,0.95);padding:25px;border-radius:15px;}
+h1{text-align:center;margin-bottom:20px;}
+input,button{padding:8px;border-radius:8px;border:1px solid #ccc;margin:3px;}
+button{background:#4facfe;color:white;border:none;cursor:pointer;font-weight:bold;}
+button:hover{background:#2b8df7;}
+.weather-current img{vertical-align:middle;}
+.forecast{display:flex;justify-content:space-between;margin-top:15px;}
+.day-forecast{cursor:pointer;text-align:center;background:#f0f0f0;padding:5px;border-radius:10px;}
+.details-current{display:flex;gap:15px;margin-top:5px;}
+#detailsModal{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:15px;z-index:100;width:80%;max-width:400px;box-shadow:0 0 15px rgba(0,0,0,0.4);}
+#closeModal{cursor:pointer;float:right;font-size:20px;}
+.alert{background-color:#ff4d4d;color:white;padding:10px;margin-bottom:5px;border-radius:8px;font-weight:bold;}
+#rainEffect,#snowEffect{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:50;}
+.raindrop{position:absolute;width:2px;height:15px;background:#00f;animation:fall linear infinite;}
+@keyframes fall{0%{transform:translateY(0);}100%{transform:translateY(100vh);}}
+.snowflake{position:absolute;background:white;border-radius:50%;opacity:0.8;animation:fallSnow linear infinite;}
+@keyframes fallSnow{0%{transform:translate(0,0);}100%{transform:translate(30px,100vh);}}
+#weatherMap{height:400px;margin-top:20px;border-radius:10px;}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Ultimate Weather App</h1>
+
+<div id="weatherAlerts" style="display:none;margin-bottom:15px;"></div>
+
+<div class="search">
+<input type="text" id="cityInput" placeholder="Enter city">
+<button id="searchBtn">Search</button>
+</div>
+
+<div class="weather-current" id="currentWeather">Loading...</div>
+<div class="forecast" id="forecast"></div>
+<div id="recommendations"></div>
+
+<div id="aiAssistant" style="margin-top:15px;">
+<h3>AI Assistant:</h3>
+<input type="text" id="aiInput" placeholder="Ask what to wear or do today">
+<button id="aiAskBtn">Ask</button>
+<div id="aiResponse"></div>
+</div>
+
+<div id="weatherMap"></div>
+
+<div style="text-align:center;margin-top:15px;">
+<button id="viewTrendsBtn">View Analytics</button>
+</div>
+</div>
+
+<div id="detailsModal">
+<span id="closeModal">&times;</span>
+<h3 id="detailsTitle">Details</h3>
+<ul id="detailsList"></ul>
+</div>
+
+<div id="rainEffect"></div>
+<div id="snowEffect"></div>
+
+<script>
+const WEATHER_API_KEY="4e02186ae3d74dbd9e7194603261303";
+const OPENAI_API_KEY="YOUR_OPENAI_KEY_HERE";
+
+const cityInput=document.getElementById("cityInput");
+const searchBtn=document.getElementById("searchBtn");
+const currentWeatherEl=document.getElementById("currentWeather");
+const forecastEl=document.getElementById("forecast");
+const detailsModal=document.getElementById("detailsModal");
+const closeModalBtn=document.getElementById("closeModal");
+const detailsList=document.getElementById("detailsList");
+const recommendationsEl=document.getElementById("recommendations");
+const aiInput=document.getElementById("aiInput");
+const aiAskBtn=document.getElementById("aiAskBtn");
+const aiResponse=document.getElementById("aiResponse");
+const viewTrendsBtn=document.getElementById("viewTrendsBtn");
+const weatherAlerts=document.getElementById("weatherAlerts");
+const rainEffect=document.getElementById("rainEffect");
+const snowEffect=document.getElementById("snowEffect");
+let map, marker;
+let currentCity="";
+
+// ===== Fetch Weather =====
+async function fetchWeather(city){
+    try{
+        const res = await fetch(`https://api.weatherapi.com/v1/forecast.json?key=${WEATHER_API_KEY}&q=${city}&days=7&aqi=yes`);
+        if(!res.ok) throw new Error("City not found");
+        const data = await res.json();
+        displayWeather(data);
+        displayForecast(data);
+    }catch(e){
+        currentWeatherEl.innerText="City not found.";
+        forecastEl.innerHTML="";
+        recommendationsEl.innerHTML="";
+        weatherAlerts.style.display="none";
+    }
+}
+
+// ===== Display Current Weather =====
+function displayWeather(data){
+    currentCity = data.location.name;
+    const {temp_c,condition,humidity,wind_kph} = data.current;
+    currentWeatherEl.innerHTML=`
+        <h2>${data.location.name}, ${data.location.country}</h2>
+        <img src="https:${condition.icon}" alt="${condition.text}"/>
+        <div class="temp-current">${temp_c}°C</div>
+        <div class="condition-current">${condition.text}</div>
+        <div class="details-current">
+            <div>💧 ${humidity}%</div>
+            <div>💨 ${wind_kph} km/h</div>
+        </div>`;
+    displayRecommendations(data.current);
+    displayAlerts(data.current);
+    mapEffect(condition.text);
+    initMap(data.location.lat,data.location.lon);
+}
+
+// ===== Forecast =====
+function displayForecast(data){
+    forecastEl.innerHTML="";
+    data.forecast.forecastday.forEach(day=>{
+        const dayDiv=document.createElement("div");
+        dayDiv.className="day-forecast";
+        dayDiv.innerHTML=`
+            <div>${new Date(day.date).toLocaleDateString(undefined,{weekday:"short"})}</div>
+            <img src="https:${day.day.condition.icon}" width="30">
+            <div>${day.day.avgtemp_c}°C</div>`;
+        dayDiv.addEventListener("click",()=>showDetails(day));
+        forecastEl.appendChild(dayDiv);
+    });
+}
+
+// ===== Details Modal =====
+function showDetails(day){
+    detailsModal.style.display="block";
+    detailsList.innerHTML=`
+        <li>Date: ${day.date}</li>
+        <li>Max: ${day.day.maxtemp_c}°C</li>
+        <li>Min: ${day.day.mintemp_c}°C</li>
+        <li>Humidity: ${day.day.avghumidity}%</li>
+        <li>Chance of Rain: ${day.day.daily_chance_of_rain}%</li>
+        <li>Condition: ${day.day.condition.text}</li>
+        <li>Sunrise: ${day.astro.sunrise}</li>
+        <li>Sunset: ${day.astro.sunset}</li>`;
+}
+closeModalBtn.addEventListener("click",()=>{detailsModal.style.display="none";});
+
+// ===== Recommendations =====
+function displayRecommendations(weather){
+    let recs=[];
+    if(weather.temp_c>=30) recs.push("Wear light clothing and stay hydrated.");
+    else if(weather.temp_c<=10) recs.push("Wear warm clothing.");
+    else recs.push("Comfortable weather.");
+    const cond=weather.condition.text.toLowerCase();
+    if(cond.includes("rain")) recs.push("Carry an umbrella.");
+    if(cond.includes("snow")) recs.push("Wear boots.");
+    recommendationsEl.innerHTML="<h3>Recommendations:</h3><ul>"+recs.map(r=>`<li>${r}</li>`).join("")+"</ul>";
+}
+
+// ===== Alerts =====
+function displayAlerts(weather){
+    let alerts=[];
+    const temp=weather.temp_c;
+    const cond=weather.condition.text.toLowerCase();
+    const wind=weather.wind_kph;
+    const humidity=weather.humidity;
+
+    if(temp>=40) alerts.push("⚠️ Extreme heat! Stay hydrated.");
+    if(temp<=0) alerts.push("❄️ Freezing temperature! Wear warm clothes.");
+    if(cond.includes("storm") || cond.includes("thunder")) alerts.push("⛈️ Thunderstorm alert! Avoid going out.");
+    if(cond.includes("snow") && wind>20) alerts.push("❄️ Snowstorm alert! Travel carefully.");
+    if(humidity>=90 && cond.includes("rain")) alerts.push("💧 Heavy rain expected! Take precautions.");
+
+    if(alerts.length>0){
+        weatherAlerts.innerHTML = alerts.map(a=>`<div class="alert">${a}</div>`).join("");
+        weatherAlerts.style.display="block";
+    } else weatherAlerts.style.display="none";
+}
+
+// ===== Animated Weather =====
+function mapEffect(cond){
+    rainEffect.style.display="none"; rainEffect.innerHTML="";
+    snowEffect.style.display="none"; snowEffect.innerHTML="";
+    const c=cond.toLowerCase();
+    if(c.includes("rain")){ 
+        rainEffect.style.display="block"; 
+        for(let i=0;i<50;i++){ 
+            let d=document.createElement("div"); 
+            d.className="raindrop"; 
+            d.style.left=Math.random()*100+"%"; 
+            d.style.animationDuration=(0.3+Math.random()*0.7)+"s"; 
+            d.style.animationDelay=Math.random()*2+"s"; 
+            rainEffect.appendChild(d); 
+        } 
+    }
+    if(c.includes("snow")){ 
+        snowEffect.style.display="block"; 
+        for(let i=0;i<30;i++){ 
+            let s=document.createElement("div"); 
+            s.className="snowflake"; 
+            s.style.left=Math.random()*100+"%"; 
+            s.style.animationDuration=(2+Math.random()*3)+"s"; 
+            s.style.animationDelay=Math.random()*5+"s"; 
+            s.style.width=s.style.height=(5+Math.random()*5)+"px"; 
+            snowEffect.appendChild(s); 
+        } 
+    }
+}
+
+// ===== Leaflet Map =====
+function initMap(lat=51.5074, lon=-0.1278){
+    if(!map){
+        map = L.map('weatherMap').setView([lat, lon], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        marker = L.marker([lat, lon]).addTo(map);
+    } else{
+        map.setView([lat, lon], 10);
+        marker.setLatLng([lat, lon]);
+    }
+    map.on('click', async function(e){
+        const lat = e.latlng.lat;
+        const lon = e.latlng.lng;
+        const res = await fetch(`https://api.weatherapi.com/v1/current.json?key=${WEATHER_API_KEY}&q=${lat},${lon}`);
+        const data = await res.json();
+        alert(`Weather at ${data.location.name}:\n${data.current.temp_c}°C, ${data.current.condition.text}`);
+    });
+}
+
+// ===== Events =====
+searchBtn.addEventListener("click",()=>fetchWeather(cityInput.value.trim()));
+cityInput.addEventListener("keydown",e=>{if(e.key==="Enter") fetchWeather(cityInput.value.trim());});
+
+// ===== AI Assistant =====
+aiAskBtn.addEventListener("click", async ()=>{
+    const question=aiInput.value.trim();
+    if(!question||!currentCity){aiResponse.innerText="Search city first.";return;}
+    aiResponse.innerText="Thinking...";
+    try{
+        const weatherSummary=`${currentCity} has ${document.querySelector('.condition-current').innerText}, temperature ${document.querySelector('.temp-current').innerText}, humidity ${document.querySelector('.details-current').children[0].innerText}, wind ${document.querySelector('.details-current').children[1].innerText}.`;
+        const prompt=`You are a friendly assistant. Suggest activities or clothing based on this weather: ${weatherSummary} User asks: "${question}"`;
+        const res=await fetch("https://api.openai.com/v1/chat/completions",{
+            method:"POST",
+            headers:{"Content-Type":"application/json","Authorization":`Bearer ${OPENAI_API_KEY}`},
+            body:JSON.stringify({model:"gpt-3.5-turbo",messages:[{role:"user",content:prompt}],max_tokens:150})
+        });
+        const data=await res.json();
+        aiResponse.innerText = data.choices[0].message.content;
+    }catch(e){ aiResponse.innerText="Error fetching suggestions."; }
+});
+
+// ===== View Analytics =====
+viewTrendsBtn.addEventListener("click",()=>{
+    if(!currentCity){alert("Search city first."); return;}
+    window.location.href=`analytics.html?city=${encodeURIComponent(currentCity)}`;
+});
+
+// ===== Initial Load =====
+window.onload = ()=>{ fetchWeather("London"); };
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+

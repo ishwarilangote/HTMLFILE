@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{margin:0;padding:20px;font-family:Arial,sans-serif;background:linear-gradient(135deg,#4facfe,#00f2fe);color:#222;}
+.container{max-width:700px;margin:auto;background:rgba(255,255,255,0.95);padding:25px;border-radius:15px;}
+h1{text-align:center;margin-bottom:20px;}
+input,button{padding:8px;border-radius:8px;border:1px solid #ccc;margin:3px;}
+button{background:#4facfe;color:white;border:none;cursor:pointer;font-weight:bold;}
+button:hover{background:#2b8df7;}
+canvas{margin-top:20px;}
+.city-list{margin-bottom:15px;}
+.city-item{display:inline-block;background:#4facfe;color:white;border-radius:15px;padding:5px 12px;margin:3px;cursor:pointer;}
+.city-item:hover{background:#2b8df7;}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>7-Day Weather Analytics</h1>
+
+<div>
+<input type="text" id="cityInput" placeholder="Add city for comparison">
+<button id="addCityBtn">Add City</button>
+<button id="backBtn">⬅ Back to Main</button>
+</div>
+
+<div class="city-list" id="cityList"></div>
+
+<canvas id="tempChart"></canvas>
+<canvas id="humidityChart"></canvas>
+</div>
+
+<script>
+const apiKey = "4e02186ae3d74dbd9e7194603261303";
+const urlParams = new URLSearchParams(window.location.search);
+let cities = [];
+const cityListEl = document.getElementById("cityList");
+const cityInput = document.getElementById("cityInput");
+const addCityBtn = document.getElementById("addCityBtn");
+const backBtn = document.getElementById("backBtn");
+
+let tempChart = null;
+let humidityChart = null;
+
+// ---------- Back Button ----------
+backBtn.addEventListener("click", () => {
+  window.location.href = "index.html";
+});
+
+// ---------- Add City ----------
+addCityBtn.addEventListener("click", () => {
+  const city = cityInput.value.trim();
+  if (city && !cities.includes(city)) {
+    cities.push(city);
+    cityInput.value = "";
+    renderCityList();
+    fetchAndRenderCharts();
+  }
+});
+
+// ---------- Render City Tags ----------
+function renderCityList() {
+  cityListEl.innerHTML = "";
+  cities.forEach((city) => {
+    const span = document.createElement("span");
+    span.className = "city-item";
+    span.textContent = city;
+    span.addEventListener("click", () => {
+      cities = cities.filter(c => c !== city);
+      renderCityList();
+      fetchAndRenderCharts();
+    });
+    cityListEl.appendChild(span);
+  });
+}
+
+// ---------- Fetch Weather Data ----------
+async function fetchWeather(city) {
+  try {
+    const res = await fetch(`https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=${city}&days=7`);
+    if (!res.ok) throw new Error("City not found");
+    return await res.json();
+  } catch (err) {
+    console.error("Error fetching", city, err);
+    return null;
+  }
+}
+
+// ---------- Fetch and Render Charts ----------
+async function fetchAndRenderCharts() {
+  if (cities.length === 0) {
+    if (tempChart) tempChart.destroy();
+    if (humidityChart) humidityChart.destroy();
+    return;
+  }
+
+  const datasetsTemp = [];
+  const datasetsHum = [];
+  let labels = [];
+
+  for (let i = 0; i < cities.length; i++) {
+    const data = await fetchWeather(cities[i]);
+    if (!data) continue;
+
+    const temps = [];
+    const hums = [];
+
+    data.forecast.forecastday.forEach((day, idx) => {
+      temps.push(day.day.avgtemp_c);
+      hums.push(day.day.avghumidity);
+      if (i === 0) {
+        labels.push(new Date(day.date).toLocaleDateString(undefined, { weekday: "short" }));
+      }
+    });
+
+    datasetsTemp.push({ label: cities[i], data: temps, borderColor: randomColor(), fill: false, tension: 0.3 });
+    datasetsHum.push({ label: cities[i], data: hums, borderColor: randomColor(), fill: false, tension: 0.3 });
+  }
+
+  if (tempChart) tempChart.destroy();
+  if (humidityChart) humidityChart.destroy();
+
+  const ctxTemp = document.getElementById("tempChart").getContext("2d");
+  tempChart = new Chart(ctxTemp, { type: "line", data: { labels, datasets: datasetsTemp }, options: { responsive: true, plugins: { title: { display: true, text: "7-Day Temperature (°C)" } } } });
+
+  const ctxHum = document.getElementById("humidityChart").getContext("2d");
+  humidityChart = new Chart(ctxHum, { type: "line", data: { labels, datasets: datasetsHum }, options: { responsive: true, plugins: { title: { display: true, text: "7-Day Humidity (%)" } } } });
+}
+
+// ---------- Random Color ----------
+function randomColor() {
+  return `hsl(${Math.floor(Math.random() * 360)},70%,50%)`;
+}
+
+// ---------- Initialize ----------
+const initialCity = urlParams.get("city");
+if (initialCity) {
+  cities.push(initialCity);
+  renderCityList();
+  fetchAndRenderCharts();
+}
+</script>
+</body>
+</html>
+
+
+
+
